@@ -1,0 +1,63 @@
+name: Build HyperOS Tavern APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/build-apk.yml'
+      - 'scripts/**'
+      - 'overlay/**'
+      - 'tests/**'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: hyperos-tavern-build
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Prepare Android SDK and Git LFS
+        shell: bash
+        run: |
+          git lfs version
+          sdkmanager --install 'platforms;android-34' 'build-tools;34.0.0'
+      - name: Test source overlay
+        run: python -m unittest discover -s tests -v
+      - name: Build and verify APK
+        shell: bash
+        env:
+          TAVERN_KEYSTORE_B64: ${{ secrets.TAVERN_KEYSTORE_B64 }}
+          TAVERN_STORE_PASSWORD: ${{ secrets.TAVERN_STORE_PASSWORD }}
+          TAVERN_KEY_ALIAS: ${{ secrets.TAVERN_KEY_ALIAS }}
+          TAVERN_KEY_PASSWORD: ${{ secrets.TAVERN_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          if [[ -n "$TAVERN_KEYSTORE_B64" ]]; then
+            umask 077
+            export TAVERN_KEYSTORE="$RUNNER_TEMP/tavern.jks"
+            printf '%s' "$TAVERN_KEYSTORE_B64" | base64 --decode > "$TAVERN_KEYSTORE"
+            trap 'rm -f "$TAVERN_KEYSTORE"' EXIT
+          fi
+          unset TAVERN_KEYSTORE_B64
+          python scripts/build.py
+      - name: Upload verified APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: HyperOS-Tavern-APK
+          path: dist/
+          if-no-files-found: error
+          retention-days: 14
