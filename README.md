@@ -1,14 +1,82 @@
-# 小米酒馆 · HyperOS Tavern
+# HyperOS Tavern · 一键酒馆构建工程
 
-基于第三方 ST-Manager v2.0.0 的 ARM64 Android 本地酒馆构建工程。内置 SillyTavern、Node.js、Git、npm，新增中文管理入口和 HyperOS 后台设置。
+版本：2.0.0-hyperos.1（首版源码覆盖层 / 未完成 APK 编译与真机测试）
 
-## 构建与安装
+目标：小米、Redmi、POCO 等 ARM64 Android 手机，在 APK 内运行真实 SillyTavern 服务，而非连接远程酒馆的网页壳。基于第三方 ST-Manager v2.0.0 的现成 Node.js、Git、npm 和 SillyTavern 1.18.0 打包方案。
 
-1. 打开本仓库 Actions → Build HyperOS Tavern APK → Run workflow。
-2. 构建完成后下载 Artifacts 中的 HyperOS-Tavern-APK，解压获得 APK 和 SHA-256 校验文件。
-3. 在小米手机安装 APK，打开酒馆管理器，允许通知，在 HyperOS 应用信息中将省电策略设为无限制，并按需允许后台自启动。
-4. 从桌面“酒馆一键启动”进入本地酒馆，首次启动会解压内置程序。
+## 已编写的修改
 
-本项目目前是待编译、待真机测试的首版构建工程。默认调试签名仅用于测试；正式升级需要固定签名，卸载前请备份数据。
+- 独立应用 ID `dev.aibo.hyperostavern`，不覆盖原版 ST-Manager。
+- 中文管理器主要按钮、状态和初始化提示；其余部分沿用上游 UI。酒馆网页内部语言在酒馆设置中切换。
+- 桌面上的“酒馆一键启动”入口直接打开默认实例；补充首次直达入口的初始化调用。
+- 新增 HyperOS 后台设置界面：显示机型、Android 版本和标准 Android 电池优化状态，提供应用信息、电池优化、通知设置入口。系统仍由用户决定权限。
+- 使用独立端口 18000–18005，避免与原版 ST-Manager 默认端口 8000–8005 冲突。
+- 禁用 Android 自动应用备份，避免聊天和 API 配置进入系统自动备份；继续使用酒馆自身的手动备份。
+- 上游能力：本地服务、WebView、前台服务与通知、多个独立实例、导入酒馆备份、Git 插件管理、npm 修复、在线更新。上游能力尚未在修改后的 APK 上验证。
+- 构建脚本固定上游 v2.0.0（发布页所示提交前缀 `66f63d1`），校验 Git LFS 下载文件、APK 内容及签名，生成 SHA-256 校验文件。
 
-上游：https://github.com/doomedskull1011/SillyTavernAndroid （v2.0.0）。酒馆：https://github.com/SillyTavern/SillyTavern （AGPL-3.0）。发布改版 APK 前须核实上游包装器授权并遵守捆绑依赖许可证。不要提交个人 API 密钥或角色卡、聊天等数据。
+## 方法一：GitHub Actions 自动编译（不用本地 Android SDK）
+
+1. 将本 ZIP 解压，在 GitHub 创建一个**私有空仓库**（例如 `HyperOS-Tavern`）。
+2. 将解压后的全部内容提交到仓库根目录，包括隐藏目录 `.github/workflows/`。也可通过 GitHub 网页创建 `.github/workflows/build-apk.yml` 并复制本文件内容。不要上传个人 API key、角色卡、聊天、签名密钥。
+3. 打开 Actions，选择 `Build HyperOS Tavern APK` → Run workflow → Run workflow。
+4. 构建成功后打开该运行的 Artifacts，下载 `HyperOS-Tavern-APK`，解压后得到 APK、SHA256 和 BUILD-INFO。
+5. 手机打开 APK 并授权当前安装来源。安装后的桌面有“酒馆一键启动”和“酒馆管理器”两个入口。
+
+默认生成 debug 签名 APK，可供个人测试。GitHub 临时 runner 每次可能使用不同调试签名；不要拿每次随机签名的 APK 覆盖旧版（Android 会拒绝）。先导出数据，或在第一次正式安装前准备固定签名密钥。构建失败可打开 Actions 日志查看原因。上游 Git LFS 限额耗尽也可能阻止构建。
+
+### 可选：固定签名，支持以后覆盖升级
+
+在可信电脑上使用 JDK 的 keytool 生成签名密钥，保管好文件与密码：
+
+```shell
+keytool -genkeypair -v -keystore tavern.jks -alias tavern -keyalg RSA -keysize 3072 -validity 10000
+```
+
+在仓库 Settings → Secrets and variables → Actions 添加以下 secrets（不要把密钥提交到仓库）：
+
+- `TAVERN_KEYSTORE_B64`：tavern.jks 文件的 Base64 编码（Linux/macOS: `base64 < tavern.jks | tr -d '\n'`；PowerShell: `[Convert]::ToBase64String([IO.File]::ReadAllBytes((Resolve-Path tavern.jks)))`）。
+- `TAVERN_STORE_PASSWORD`：密钥库密码。
+- `TAVERN_KEY_ALIAS`：例如 `tavern`。
+- `TAVERN_KEY_PASSWORD`：密钥密码。
+
+设置四项后，workflow 生成 release 签名 APK。以后构建使用同一签名，并递增 versionCode。不要分享签名密钥。
+
+## 方法二：电脑本地构建
+
+需要 Python 3.11+、JDK 17、Git、Git LFS、Android SDK Platform 34 和 Build Tools 34.0.0。设置 ANDROID_HOME（或 ANDROID_SDK_ROOT）。Windows 可用 PowerShell：
+
+```powershell
+python scripts/build.py
+```
+
+Linux/macOS：
+
+```shell
+bash build.sh
+```
+
+输出位于 `dist/`。脚本会下载上游完整源码和二进制资源，在 `work/upstream/` 生成修改后的项目。若要重新构建，将旧 `work/upstream/` 移走或删除；不会删除其他项目或手机数据。
+
+可选 release 签名：设置 `TAVERN_KEYSTORE`（本地密钥库路径）、`TAVERN_STORE_PASSWORD`、`TAVERN_KEY_ALIAS`、`TAVERN_KEY_PASSWORD` 环境变量。其余签名规则同上。
+
+## HyperOS 安装后设置
+
+1. 允许从当前浏览器/文件管理器安装未知应用；仅授权可信来源。
+2. 打开酒馆管理器 → HyperOS 后台设置 → 打开应用信息。在系统提供的省电设置中选择“无限制”或同等选项。
+3. 如需要长期后台运行，可在系统的后台自启动设置中允许该应用。菜单因机型、地区和 HyperOS 版本而异。允许通知并保留后台运行通知。
+4. 从桌面“酒馆一键启动”启动默认实例，首次需要解压内置文件。建议至少留 1 GB 可用空间，备份较多时预留更多。
+5. 在酒馆内选择中文，填写你自己的模型 API 地址和密钥；角色卡、世界书、预设与聊天数据可按酒馆的方式导入。不要把 Catbox hash、API key 或私人数据放进源码。
+6. 不使用时从管理器或通知停止服务。卸载之前先备份；卸载会删除应用私有数据。
+
+## 验证与已知边界
+
+本工程中的 Python 补丁测试针对已查阅的上游代码锚点构造最小测试样例，验证独立 ID、Manifest、设置页接入、默认端口、首次启动初始化及失败时不发生部分写入。运行 `python -m unittest discover -s tests -v`。
+
+当前环境无法联网下载 Android SDK、Gradle 或上游 Git LFS 文件，因此尚未真正运行 Gradle、生成 APK 或在 Xiaomi HyperOS 真机上测试。自动编译流程已提供，但需要实际运行后确认上游文件、Gradle 和签名检查全部通过。设备是否支持 ARM64，以及 HyperOS 是否能保持后台进程，需在实际手机上确认；部分 16 KB 内存页 Android 设备可能需要重新构建原生运行时。
+
+## 来源及许可
+
+- Android 包装项目：<https://github.com/doomedskull1011/SillyTavernAndroid>（v2.0.0，<https://github.com/doomedskull1011/SillyTavernAndroid/releases/tag/v2.0.0>）。
+- SillyTavern：<https://github.com/SillyTavern/SillyTavern>，AGPL-3.0。
+- 本 ZIP 仅包含原创覆盖层、构建脚本和测试，并不复制上游 APK、Node.js 二进制或完整上游源码。构建时从原仓库获取，保留其许可和版权文件。原创覆盖层按 AGPL-3.0-or-later 提供。上游 Android 包装代码的独立授权条款需在公开分发改版 APK 前确认；分发时也需满足 SillyTavern 及捆绑依赖的许可与对应源码提供义务。
