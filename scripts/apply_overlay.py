@@ -34,7 +34,8 @@ def patch(root):
     out = {}
     s = read(gradle)
     s = replace_once(s, "applicationId 'com.sillytavern.app'", f"applicationId '{APP_ID}'")
-    s = replace_once(s, "versionName '2.0.0'", "versionName '2.0.0-hyperos.1'")
+    s = replace_once(s, "versionCode 5", "versionCode 6")
+    s = replace_once(s, "versionName '2.0.0'", "versionName '2.0.0-hyperos.2'")
     out[gradle] = s
     s = read(manifest)
     s = replace_once(s, 'android:allowBackup="true"', 'android:allowBackup="false"')
@@ -81,6 +82,12 @@ def patch(root):
     s = replace_once(s, anchor, '        executor.execute(() -> {\n            try {\n                InstanceManager.migrateIfNeeded(this);\n                if (!PayloadExtractor.isExtracted(this)) {')
     for before in ('Unpacking SillyTavern (first launch only)...', 'Unpacking SillyTavern... ', 'Finishing setup...', 'Setup failed: '):
         s = s.replace('"'+before+'"', '"'+labels[before]+'"')
+    # The initializer runs on an executor; window title changes must run on the UI thread.
+    s = replace_once(s, '                setTitle(inst.name);',
+                     '                handler.post(() -> { if (!isFinishing() && !isDestroyed()) setTitle(inst.name); });')
+    s = replace_once(s, '                setStatus("初始化失败：" + e.getMessage());',
+                     '                android.util.Log.e("InstanceActivity", "SillyTavern setup failed", e);\n'
+                     '                setStatus("初始化失败：\\n" + e.getClass().getSimpleName() + "\\n" + e.getMessage());')
     out[instance] = s
     s = read(instance_manager)
     s = replace_once(s, 'public static final int BASE_PORT = 8000;', 'public static final int BASE_PORT = 18000;')

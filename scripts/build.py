@@ -81,7 +81,7 @@ def main():
     if not sign_tool: raise SystemExit('Install Android SDK Build Tools (apksigner).')
     run(['cmd.exe','/d','/c',sign_tool,'verify','--verbose',apk] if os.name=='nt' else [sign_tool,'verify','--verbose',apk])
     OUT.mkdir(exist_ok=True)
-    name=f'HyperOS-Tavern-2.0.0-hyperos.1-{variant}.apk'
+    name=f'HyperOS-Tavern-2.0.0-hyperos.2-{variant}.apk'
     dest=OUT/name
     shutil.copy2(apk,dest)
     with dest.open('rb') as f: digest=hashlib.file_digest(f,'sha256').hexdigest()
