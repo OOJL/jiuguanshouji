@@ -34,8 +34,8 @@ def patch(root):
     out = {}
     s = read(gradle)
     s = replace_once(s, "applicationId 'com.sillytavern.app'", f"applicationId '{APP_ID}'")
-    s = replace_once(s, "versionCode 5", "versionCode 6")
-    s = replace_once(s, "versionName '2.0.0'", "versionName '2.0.0-hyperos.2'")
+    s = replace_once(s, "versionCode 5", "versionCode 7")
+    s = replace_once(s, "versionName '2.0.0'", "versionName '2.0.0-android.3'")
     out[gradle] = s
     s = read(manifest)
     s = replace_once(s, 'android:allowBackup="true"', 'android:allowBackup="false"')
@@ -48,7 +48,7 @@ def patch(root):
     # The upstream manager remains functional; add a second row rather than crowding its buttons.
     anchor = '        topActions.addView(updateTop, weightParams());'
     s = replace_once(s, anchor, anchor + '''
-        Button hyperos = makeButton("HyperOS 后台设置", Ui.ACCENT_DIM);
+        Button hyperos = makeButton("Android 后台与兼容设置", Ui.ACCENT_DIM);
         hyperos.setTextSize(14);
         hyperos.setMinimumHeight(Ui.dp(this, 44));
         hyperos.setOnClickListener(v -> startActivity(new Intent(this, HyperOsActivity.class)));
@@ -58,7 +58,7 @@ def patch(root):
         content.addView(hyperos, hyperosParams);
 ''')
     labels = {
-        'ST-Manager':'酒馆 · HyperOS', 'Repair':'修复', 'Packages':'依赖管理', 'Update ST':'更新酒馆',
+        'ST-Manager':'酒馆 · Android', 'Repair':'修复', 'Packages':'依赖管理', 'Update ST':'更新酒馆',
         '+ New instance':'+ 新建实例', 'Open':'一键启动 / 打开', 'Start':'启动', 'Stop':'停止',
         'Import backup':'导入备份', 'Delete':'删除', 'Cancel':'取消', 'Pick file':'选择文件',
         'Stopped':'已停止', 'Running':'运行中', 'Running · ':'运行中 · ',
