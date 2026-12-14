@@ -1,6 +1,6 @@
 # Android Tavern · 一键酒馆构建工程
 
-版本：2.0.0-android.3（通用 Android 设置版，等待新构建与跨品牌真机验证）
+版本：2.0.0-android.3（通用 Android 设置版，已完成 APK 构建，跨品牌真机待验证）
 
 目标：各品牌支持 Android APK 的 ARM64 手机（Android 7.0 / API 24 起为安装门槛），在 APK 内运行真实 SillyTavern 服务，而非连接远程酒馆的网页壳。基于第三方 ST-Manager v2.0.0 的现成 Node.js、Git、npm 和 SillyTavern 1.18.0 打包方案。
 
@@ -17,10 +17,10 @@
 
 ## 方法一：GitHub Actions 自动编译（不用本地 Android SDK）
 
-1. 将本 ZIP 解压，在 GitHub 创建一个**私有空仓库**（例如 `HyperOS-Tavern`）。
+1. 将本 ZIP 解压，在 GitHub 创建一个**私有空仓库**（例如 `Android-Tavern`）。
 2. 将解压后的全部内容提交到仓库根目录，包括隐藏目录 `.github/workflows/`。也可通过 GitHub 网页创建 `.github/workflows/build-apk.yml` 并复制本文件内容。不要上传个人 API key、角色卡、聊天、签名密钥。
-3. 打开 Actions，选择 `Build HyperOS Tavern APK` → Run workflow → Run workflow。
-4. 构建成功后打开该运行的 Artifacts，下载 `HyperOS-Tavern-APK`，解压后得到 APK、SHA256 和 BUILD-INFO。
+3. 打开 Actions，选择 `Build Android Tavern APK` → Run workflow → Run workflow。
+4. 构建成功后打开该运行的 Artifacts，下载 `Android-Tavern-APK`，解压后得到 APK、SHA256 和 BUILD-INFO。
 5. 手机打开 APK 并授权当前安装来源。安装后的桌面有“酒馆一键启动”和“酒馆管理器”两个入口。
 
 默认生成 debug 签名 APK，可供个人测试。GitHub 临时 runner 每次可能使用不同调试签名；不要拿每次随机签名的 APK 覆盖旧版（Android 会拒绝）。先导出数据，或在第一次正式安装前准备固定签名密钥。构建失败可打开 Actions 日志查看原因。上游 Git LFS 限额耗尽也可能阻止构建。
