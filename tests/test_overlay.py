@@ -16,6 +16,12 @@ class OverlayTests(unittest.TestCase):
         (self.java/'ManagerActivity.java').write_text('        topActions.addView(updateTop, weightParams());\n        Button open = makeButton("Open", Ui.ACCENT);\n        title.setText("ST-Manager");',encoding='utf-8')
         (self.java/'InstanceActivity.java').write_text('        executor.execute(() -> {\n            try {\n                if (!PayloadExtractor.isExtracted(this)) {\n                setTitle(inst.name);\n                setStatus("Setup failed: " + e.getMessage());',encoding='utf-8')
         (self.java/'InstanceManager.java').write_text('public static final int BASE_PORT = 8000;',encoding='utf-8')
+        (self.java/'StUpdater.java').write_text('''        stopAllInstances(context, log);
+            ensureGitRepo(context, payload, log);
+            runGit(context, payload, log, "checkout", "--force", "FETCH_HEAD");
+        StringBuilder throttled = new StringBuilder();''', encoding='utf-8')
+        (self.java/'UpdateActivity.java').write_text(
+            'Failed — you can use Repair payload to restore the bundled version', encoding='utf-8')
         (self.main/'res/values/strings.xml').write_text('<resources><string name="app_name">ST-Manager</string><string name="inst1_name">SillyTavern</string><string name="channel_name">SillyTavern Servers</string></resources>',encoding='utf-8')
     def tearDown(self): self.tmp.cleanup()
     def test_expected_overlay(self):
@@ -32,8 +38,15 @@ class OverlayTests(unittest.TestCase):
         self.assertIn('HyperOsActivity.class',(self.java/'ManagerActivity.java').read_text())
         self.assertIn('一键启动 / 打开',(self.java/'ManagerActivity.java').read_text())
         self.assertIn('migrateIfNeeded',(self.java/'InstanceActivity.java').read_text())
-        self.assertIn("versionCode 7", gradle)
-        self.assertIn("versionName '2.0.0-android.3'", gradle)
+        self.assertIn("versionCode 8", gradle)
+        self.assertIn("versionName '2.0.0-android.4'", gradle)
+        updater=(self.java/'StUpdater.java').read_text()
+        self.assertTrue((self.java/'UpdateGuard.java').is_file())
+        order = ['UpdateGuard.exclusive', 'stopAllInstances', 'clearStaleLocks', 'ensureGitRepo',
+                 '"ls-files"', '"ls-tree"', '"checkout"', 'UpdateGuard.awaitExit']
+        positions = [updater.index(anchor) for anchor in order]
+        self.assertEqual(positions, sorted(positions))
+        self.assertNotIn('use Repair payload', (self.java/'UpdateActivity.java').read_text())
         instance=(self.java/'InstanceActivity.java').read_text()
         self.assertIn('handler.post(() -> { if (!isFinishing() && !isDestroyed()) setTitle(inst.name); });', instance)
         self.assertNotIn('\\n                setTitle(inst.name);', instance)

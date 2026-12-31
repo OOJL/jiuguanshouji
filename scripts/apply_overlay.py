@@ -34,8 +34,8 @@ def patch(root):
     out = {}
     s = read(gradle)
     s = replace_once(s, "applicationId 'com.sillytavern.app'", f"applicationId '{APP_ID}'")
-    s = replace_once(s, "versionCode 5", "versionCode 7")
-    s = replace_once(s, "versionName '2.0.0'", "versionName '2.0.0-android.3'")
+    s = replace_once(s, "versionCode 5", "versionCode 8")
+    s = replace_once(s, "versionName '2.0.0'", "versionName '2.0.0-android.4'")
     out[gradle] = s
     s = read(manifest)
     s = replace_once(s, 'android:allowBackup="true"', 'android:allowBackup="false"')
@@ -92,6 +92,40 @@ def patch(root):
     s = read(instance_manager)
     s = replace_once(s, 'public static final int BASE_PORT = 8000;', 'public static final int BASE_PORT = 18000;')
     out[instance_manager] = s
+    out[java / 'UpdateGuard.java'] = read(ROOT / 'overlay/UpdateGuard.java')
+    updater = java / 'StUpdater.java'
+    s = read(updater)
+    s = replace_once(s, '        stopAllInstances(context, log);', '''        UpdateGuard.exclusive(context.getFilesDir(), () -> runExclusive(context, mode, log));
+    }
+
+    private static void runExclusive(Context context, Mode mode, Logger log) throws Exception {
+        stopAllInstances(context, log);''')
+    s = replace_once(s, '            ensureGitRepo(context, payload, log);',
+                     '''            UpdateGuard.clearStaleLocks(context.getFilesDir(), log::log);
+            ensureGitRepo(context, payload, log);''')
+    checkout = '            runGit(context, payload, log, "checkout", "--force", "FETCH_HEAD");'
+    s = replace_once(s, checkout, '''            String extensions = "public/scripts/extensions/third-party";
+            UpdateGuard.checkPaths(runGitCapture(context, payload, "ls-files", "-z",
+                    "--", "data", "plugins", extensions));
+            UpdateGuard.checkPaths(runGitCapture(context, payload, "ls-tree", "-r", "-z",
+                    "--name-only", "FETCH_HEAD", "--", "data", "plugins", extensions));
+''' + checkout)
+    s = replace_once(s, '        StringBuilder throttled = new StringBuilder();',
+                     '''        try {
+            return readOutput(proc, logger);
+        } finally {
+            UpdateGuard.awaitExit(proc);
+        }
+    }
+
+    private static int readOutput(Process proc, Logger logger) throws Exception {
+        StringBuilder throttled = new StringBuilder();''')
+    out[updater] = s
+    progress = java / 'UpdateActivity.java'
+    s = replace_once(read(progress),
+                     'Failed — you can use Repair payload to restore the bundled version',
+                     '操作未完成，请查看下方日志。修复会重装内置程序，可能移除共享插件。')
+    out[progress] = s
     s = read(strings)
     s = replace_once(s, '<string name="app_name">ST-Manager</string>', '<string name="app_name">酒馆管理器</string>')
     s = replace_once(s, '<string name="inst1_name">SillyTavern</string>', '<string name="inst1_name">酒馆一键启动</string>')

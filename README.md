@@ -1,8 +1,25 @@
 # Android Tavern · 一键酒馆构建工程
 
-版本：2.0.0-android.3（通用 Android 设置版，已完成 APK 构建，跨品牌真机待验证）
+版本 2.0.0-android.4（versionCode 8）
 
 目标：各品牌支持 Android APK 的 ARM64 手机（Android 7.0 / API 24 起为安装门槛），在 APK 内运行真实 SillyTavern 服务，而非连接远程酒馆的网页壳。基于第三方 ST-Manager v2.0.0 的现成 Node.js、Git、npm 和 SillyTavern 1.18.0 打包方案。
+
+## 更新酒馆与残留锁
+
+在管理器点「更新酒馆」并选正式版或开发版。更新、依赖安装和手动修复共用一把互斥锁。更新器会等待实例停止，再检查主仓库 `files/payload/.git/` 下的 `shallow.lock`、`index.lock`、`config.lock`、`HEAD.lock`、`FETCH_HEAD.lock` 和 `packed-refs.lock`。只清理已满两分钟、时间戳有效的普通文件。新锁会显示剩余等待秒数，按提示稍后重试。清理过程不递归，不进入实例、插件目录或插件自己的 Git 仓库。
+
+切换版本前会检查当前 Git 索引与目标版本。若 `data/`、`plugins/`、`public/scripts/extensions/third-party/` 下出现内置占位文件和 `plugins/package.json` 之外的受版本控制文件，更新会停止并显示路径。更新失败不会自动重装。「修复」会重建整个程序目录，可能清除共享插件，请勿用它处理锁冲突。
+
+### 旧调试版无法覆盖安装时
+
+Android 覆盖安装要求签名一致。若手机提示签名冲突，请保留原应用与数据。旧调试版遇到 `shallow.lock: File exists` 时，先保存聊天，停止所有实例，确认更新已经结束。用已授权 USB 调试的电脑连接手机，在 Android 平台工具目录运行以下命令。Windows PowerShell 可将 `adb` 写成 `.\adb.exe`。
+
+```sh
+adb shell am force-stop dev.aibo.hyperostavern
+adb shell run-as dev.aibo.hyperostavern rm -f files/payload/.git/shallow.lock
+```
+
+第一条成功后再执行第二条，期间保持应用关闭。仅移除报错中的单个锁。执行成功后打开原管理器重试更新。若提示 `package not debuggable`，请停止操作，不要卸载或清除应用数据。
 
 ## 已编写的修改
 
@@ -71,7 +88,7 @@ bash build.sh
 
 ## 验证与已知边界
 
-本工程中的 Python 补丁测试针对已查阅的上游代码锚点构造最小测试样例，验证独立 ID、Manifest、设置页接入、默认端口、首次启动初始化及失败时不发生部分写入。运行 `python -m unittest discover -s tests -v`。
+测试使用 JDK 17 及 Git，覆盖补丁接入、并发互斥、锁文件保护、插件路径冲突和本地浅拉取失败后的恢复。运行 `python -m unittest discover -s tests -v`。
 
 前版 hyperos.2 已通过 GitHub Actions 编译、补丁回归测试和 APK 签名校验。android.3 保留包名、端口和存储结构，新增通用 Android 设备诊断。当前仅包含 ARM64 原生运行时，32 位 ARM、x86 设备以及不支持 Android APK 的纯 HarmonyOS NEXT 不在支持范围内。Android 7.0 是 Manifest 安装下限，实际运行仍取决于原生运行时和系统 WebView。16 KB 内存页兼容性尚未验证，可能需要重新编译原生组件。各厂商后台保活和真机运行仍需实测。覆盖升级必须使用相同签名。
 
